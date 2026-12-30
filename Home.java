@@ -100,7 +100,17 @@ public class Home extends Activity {
     final Runnable tick=new Runnable(){
         public void run(){refresh();weather.postDelayed(this,60000);}
     };
+    private final Runnable reload=this::reloadApps;
+    private final BroadcastReceiver packageChanges=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            // A replacement emits several events. Query the final installed state once.
+            grid.removeCallbacks(reload);
+            grid.postDelayed(reload,200);
+        }
+    };
     protected void onPause(){
+        unregisterReceiver(packageChanges);
+        grid.removeCallbacks(reload);
         if(menu!=null)menu.dismiss();
         Badges.changed=null;
         weather.removeCallbacks(tick);
@@ -109,10 +119,22 @@ public class Home extends Activity {
     protected void onResume(){
         super.onResume();
         Badges.changed=this::updateDots;
+        IntentFilter packages=new IntentFilter();
+        packages.addDataScheme("package");
+        packages.addAction(Intent.ACTION_PACKAGE_ADDED);
+        packages.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        packages.addAction(Intent.ACTION_PACKAGE_REPLACED);
+        packages.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        registerReceiver(packageChanges,packages);
+        reloadApps();
+        tick.run();
+    }
+    private void reloadApps(){
+        if(menu!=null)menu.dismiss();
         PackageManager pm=getPackageManager();
         apps=pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0);
         Collections.sort(apps,new ResolveInfo.DisplayNameComparator(pm));
-        render(); tick.run();
+        render();
     }
     android.graphics.drawable.Drawable iconFor(ResolveInfo app){
         ActivityInfo info=app.activityInfo;
