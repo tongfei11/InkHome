@@ -272,6 +272,8 @@ public class Home extends Activity {
         String key=info.packageName;
         if(key.equals("com.android.contacts") && info.name.endsWith("ForDialpad"))key="dial";
         switch(key){
+            case "org.koreader.launcher": return getDrawable(R.drawable.koreader);
+            case "app.reeden.eink": return getDrawable(R.drawable.reeden);
             case "com.hmct.hsmemo": return getDrawable(R.drawable.memo);
             case "dial": return getDrawable(R.drawable.phone);
             case "com.dragon.read": return getDrawable(R.drawable.tomato);
