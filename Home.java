@@ -381,7 +381,7 @@ public class Home extends Activity {
         ArrayList<String> items=new ArrayList<>(Arrays.asList(
             pins.contains(id(a))?"取消固定":"添加到主屏","应用信息","刷新模式  ›","隐藏应用"));
         if(!shortcuts.isEmpty())items.add("快捷操作  ›");
-        items.add(system?"停用应用":"卸载应用");
+        if(!system)items.add("卸载应用");
         popup(anchor,items.toArray(new String[0]),-1,index->{
             if(index==0){togglePin(a);return;}
             if(index==3){visibility(a,true);return;}
@@ -397,7 +397,6 @@ public class Home extends Activity {
             }
             if(index==2){chooseMode(anchor,pkg,name);return;}
             if(index>=4 && !system){open(new Intent(Intent.ACTION_DELETE,uri));return;}
-            if(index>=4)Toast.makeText(this,"请在应用信息中选择停用，部分系统应用不支持",Toast.LENGTH_SHORT).show();
             open(info);
         });
     }
