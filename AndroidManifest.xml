@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.tung.inkhome" android:versionCode="1" android:versionName="0001">
+<uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<application android:label="墨简桌面" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false">
+<activity android:name=".Home" android:launchMode="singleTask" android:excludeFromRecents="true" android:exported="true">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+</activity></application></manifest>
