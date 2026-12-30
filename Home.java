@@ -194,7 +194,7 @@ public class Home extends Activity {
             public void afterTextChanged(android.text.Editable e){filter.run();}
         });
         filter.run();
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(manage?"固定到首页":hiddenOnly?"隐藏的应用":"全部应用")
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(manage?"添加到主屏":hiddenOnly?"隐藏的应用":"全部应用")
             .setView(body).setNegativeButton("关闭",null)
             .setNeutralButton(manage?null:hiddenOnly?"全部应用":"隐藏的应用",(d,w)->searchApps(!hiddenOnly)).show();
         list.setOnItemClickListener((p,v,i,l)->{
@@ -377,7 +377,7 @@ public class Home extends Activity {
         Intent info=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,uri);
         List<ShortcutInfo> shortcuts=shortcuts(a);
         ArrayList<String> items=new ArrayList<>(Arrays.asList(
-            pins.contains(id(a))?"取消固定":"固定到首页","应用信息","刷新模式  ›","隐藏应用"));
+            pins.contains(id(a))?"取消固定":"添加到主屏","应用信息","刷新模式  ›","隐藏应用"));
         if(!shortcuts.isEmpty())items.add("快捷操作  ›");
         items.add(system?"停用应用":"卸载应用");
         popup(anchor,items.toArray(new String[0]),-1,index->{
