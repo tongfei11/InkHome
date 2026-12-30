@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.tung.inkhome" android:versionCode="6" android:versionName="0006">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.tung.inkhome" android:versionCode="7" android:versionName="0007">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>

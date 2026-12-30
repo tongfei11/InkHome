@@ -101,6 +101,7 @@ public class Home extends Activity {
         public void run(){refresh();weather.postDelayed(this,60000);}
     };
     protected void onPause(){
+        if(menu!=null)menu.dismiss();
         Badges.changed=null;
         weather.removeCallbacks(tick);
         super.onPause();
@@ -177,35 +178,63 @@ public class Home extends Activity {
         try{startActivity(i);}
         catch(RuntimeException ex){Toast.makeText(this,"系统未提供此入口",Toast.LENGTH_SHORT).show();}
     }
-    void actions(ResolveInfo a){
+    PopupWindow menu;
+    void popup(View anchor,String[] items,int selected,java.util.function.IntConsumer click){
+        if(menu!=null)menu.dismiss();
+        LinearLayout list=row();
+        list.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();
+        border.setColor(0xffffffff);
+        border.setStroke(dp(1),0xff000000);
+        border.setCornerRadius(dp(9));
+        list.setBackground(border);
+        list.setPadding(dp(5),dp(3),dp(5),dp(3));
+        PopupWindow window=new PopupWindow(list,dp(139),-2,true);
+        menu=window;
+        window.setOutsideTouchable(true);
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        window.setAnimationStyle(0);
+        for(int k=0;k<items.length;k++){
+            final int index=k;
+            TextView item=label(items[k]+(k==selected?"  ✓":""),16);
+            item.setOnClickListener(v->{window.dismiss();click.accept(index);});
+            list.addView(item,-1,dp(44));
+        }
+        int[] loc=new int[2];
+        anchor.getLocationInWindow(loc);
+        int left=loc[0]+(anchor.getWidth()-dp(139))/2;
+        int top=loc[1]+anchor.getHeight()-dp(4);
+        if(top+dp(44*items.length+6)>getWindow().getDecorView().getHeight()-dp(50))
+            top=loc[1]-dp(44*items.length+2);
+        left=Math.max(dp(6),Math.min(left,getWindow().getDecorView().getWidth()-dp(145)));
+        window.showAtLocation(anchor,Gravity.TOP|Gravity.LEFT,left,top);
+    }
+    void actions(View anchor,ResolveInfo a){
         String pkg=a.activityInfo.packageName;
         String name=a.loadLabel(getPackageManager()).toString();
         boolean system=(a.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM)!=0;
         android.net.Uri uri=android.net.Uri.parse("package:"+pkg);
         Intent info=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,uri);
-        String[] options={"应用信息","刷新模式",system?"停用（系统设置）":"卸载"};
-        new AlertDialog.Builder(this).setTitle(name).setItems(options,(dialog,index)->{
-            if(index==1){chooseMode(pkg,name);return;}
+        popup(anchor,new String[]{"应用信息","刷新模式  ›",system?"停用应用":"卸载应用"},-1,index->{
+            if(index==1){chooseMode(anchor,pkg,name);return;}
             if(index==2 && !system){open(new Intent(Intent.ACTION_DELETE,uri));return;}
             if(index==2)Toast.makeText(this,"请在应用信息中选择停用，部分系统应用不支持",Toast.LENGTH_SHORT).show();
             open(info);
-        }).setNegativeButton("取消",null).show();
+        });
     }
     void systemModes(){
         open(new Intent().setClassName("com.hmct.einksettings","com.hmct.einksettings.smoothmode.DisplayModeMainActivity"));
     }
-    void chooseMode(String pkg,String name){
+    void chooseMode(View anchor,String pkg,String name){
         try{
             Modes modes=new Modes();
             int current=modes.read(pkg);
-            new AlertDialog.Builder(this).setTitle(name+" · 刷新模式")
-                .setSingleChoiceItems(Modes.names,current,(dialog,which)->{
-                    dialog.dismiss();
+            popup(anchor,Modes.names,current,which->{
                     if(which==current)return;
                     try{if(modes.apply(pkg,which))return;}catch(Exception ignored){}
                     Toast.makeText(this,"无法直接设置，请在系统列表中选择"+name,Toast.LENGTH_SHORT).show();
                     systemModes();
-                }).setNegativeButton("取消",null).show();
+                });
         }catch(Exception e){systemModes();}
     }
     void render(){
@@ -232,7 +261,7 @@ public class Home extends Activity {
                 tile.addView(v,-1,dp(25));
                 
                 v.setPadding(dp(1),dp(4),dp(1),0);
-                tile.setOnLongClickListener(x->{actions(a);return true;});
+                tile.setOnLongClickListener(x->{actions(x,a);return true;});
                 tile.setOnClickListener(x->{
                     try{startActivity(Intent.makeMainActivity(new ComponentName(a.activityInfo.packageName,a.activityInfo.name))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));}
