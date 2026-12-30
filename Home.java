@@ -50,11 +50,50 @@ public class Home extends Activity {
         LinearLayout nav=row();
         TextView prev=label("‹ 上一页",16), next=label("下一页 ›",16);
         count=label("",16);
-        prev.setOnClickListener(v->{page=(page+pages()-1)%pages();render();});
-        next.setOnClickListener(v->{page=(page+1)%pages();render();});
+        prev.setOnClickListener(v->{turnPage(-1);});
+        next.setOnClickListener(v->{turnPage(1);});
         cell(nav,prev); cell(nav,count); cell(nav,next); root.addView(nav,-1,dp(54));
         setContentView(root);
     }
+    void turnPage(int direction){
+        if(pages()<2)return;
+        page=(page+pages()+direction)%pages();
+        render();
+    }
+
+    float downX, downY;
+    boolean tracking, swiped;
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            downX=event.getX();
+            downY=event.getY();
+            tracking=true;
+            swiped=false;
+            super.dispatchTouchEvent(event);
+            return true;
+        }
+        if(swiped)return true;
+        if(action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_CANCEL)
+            tracking=false;
+        if(tracking && (action==MotionEvent.ACTION_MOVE || action==MotionEvent.ACTION_UP)){
+            float dx=event.getX()-downX, dy=Math.abs(event.getY()-downY);
+            if(dy>dp(20) && dy>Math.abs(dx))tracking=false;
+            if(tracking && Math.abs(dx)>=dp(42) && Math.abs(dx)>dy*1.5f){
+                // Cancel the pressed icon before replacing the page.
+                MotionEvent cancel=MotionEvent.obtain(event);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                swiped=true;
+                turnPage(dx<0?1:-1);
+                return true;
+            }
+        }
+        super.dispatchTouchEvent(event);
+        return true;
+    }
+
     int pages(){return Math.max(1,(apps.size()+15)/16);}
     public void onBackPressed(){page=0;render();}
     protected void onNewIntent(Intent i){super.onNewIntent(i);page=0;}
