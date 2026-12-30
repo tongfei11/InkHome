@@ -1,5 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.tung.inkhome" android:versionCode="18" android:versionName="0018">
-<uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.tung.inkhome" android:versionCode="19" android:versionName="0019">
+<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
 <application android:label="墨简桌面" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false">

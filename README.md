@@ -2,7 +2,7 @@
 
 为 Android 墨水屏手机设计的轻量桌面。主屏只放时间、天气和常用应用，左右滑动整页切换。
 
-**当前版本 0018** · Android 9（API 28）及以上。已在 FaceNote F1（HLTE202N，Android 9）实测。海信 A5 及其他海信设备尚未验证。
+**当前版本 0019** · Android 8.0（API 26）及以上。已在 FaceNote F1（HLTE202N，Android 9）实测。海信 A5 及其他海信设备尚未验证。
 
 ## 使用
 
