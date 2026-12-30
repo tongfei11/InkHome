@@ -111,6 +111,47 @@ public class Home extends Activity {
         Collections.sort(apps,new ResolveInfo.DisplayNameComparator(pm));
         render(); tick.run();
     }
+    android.graphics.drawable.Drawable iconFor(ResolveInfo app){
+        ActivityInfo info=app.activityInfo;
+        String key=info.packageName;
+        if(key.equals("com.android.contacts") && info.name.endsWith("ForDialpad"))key="dial";
+        switch(key){
+            case "com.hmct.hsmemo": return getDrawable(R.drawable.memo);
+            case "dial": return getDrawable(R.drawable.phone);
+            case "com.dragon.read": return getDrawable(R.drawable.tomato);
+            case "com.android.calculator2": return getDrawable(R.drawable.calc);
+            case "com.kingsoft": return getDrawable(R.drawable.dict);
+            case "com.hisense.hicloud.edca.mobile": return getDrawable(R.drawable.school);
+            case "com.android.contacts": return getDrawable(R.drawable.person);
+            case "com.android.browser": return getDrawable(R.drawable.globe);
+            case "com.android.soundrecorder": return getDrawable(R.drawable.mic);
+            case "com.android.calendar": return getDrawable(R.drawable.calendar);
+            case "com.android.settings": return getDrawable(R.drawable.gear);
+            case "com.android.deskclock": return getDrawable(R.drawable.time);
+            case "com.android.hplayer": return getDrawable(R.drawable.film);
+            case "com.android.hmctconsumerservice": return getDrawable(R.drawable.support);
+            case "com.android.mobilemanager": return getDrawable(R.drawable.shield);
+            case "com.hmct.secretlauncher": return getDrawable(R.drawable.lock);
+            case "com.android.gallery3d": return getDrawable(R.drawable.photo);
+            case "com.hmct.FileManager.Activity": return getDrawable(R.drawable.folder);
+            case "com.android.providers.downloads.ui": return getDrawable(R.drawable.download);
+            case "com.android.camera2": return getDrawable(R.drawable.camera);
+            case "com.android.mms": return getDrawable(R.drawable.sms);
+            case "com.iflytek.inputmethod": return getDrawable(R.drawable.keys);
+            case "com.hmct.music": return getDrawable(R.drawable.music);
+            case "com.zhangyue.read.iReader": return getDrawable(R.drawable.book);
+            case "com.chaozh.iReaderFree": return getDrawable(R.drawable.bookmark);
+            case "fm.qingting.open.hisense": return getDrawable(R.drawable.radio);
+            case "cn.wps.moffice_eng": return getDrawable(R.drawable.doc);
+            default:
+                android.graphics.drawable.Drawable icon=app.loadIcon(getPackageManager()).mutate();
+                android.graphics.ColorMatrix gray=new android.graphics.ColorMatrix();
+                gray.setSaturation(0);
+                icon.setColorFilter(new android.graphics.ColorMatrixColorFilter(gray));
+                return icon;
+        }
+    }
+
     void render(){
         page=Math.min(page,pages()-1);
         count.setText((page+1)+" / "+pages());
@@ -129,12 +170,7 @@ public class Home extends Activity {
                 tile.setOrientation(LinearLayout.VERTICAL);
                 tile.setGravity(Gravity.CENTER);
                 ImageView image=new ImageView(this);
-                android.graphics.drawable.Drawable icon=a.loadIcon(getPackageManager()).mutate();
-                icon.setBounds(0,0,dp(46),dp(46));
-                android.graphics.ColorMatrix gray=new android.graphics.ColorMatrix();
-                gray.setSaturation(0);
-                icon.setColorFilter(new android.graphics.ColorMatrixColorFilter(gray));
-                image.setImageDrawable(icon);
+                image.setImageDrawable(iconFor(a));
                 tile.addView(image,dp(46),dp(46));
                 tile.addView(v,-1,dp(25));
                 
