@@ -206,7 +206,16 @@ public class Home extends Activity {
         return Collections.emptyList();
     }
     void organize(View anchor,ResolveInfo a){
-        popup(anchor,new String[]{"移到首位","移动位置","隐藏应用"},-1,i->{
+        popup(anchor,new String[]{"移到首位","移动位置","隐藏应用","恢复默认排序"},-1,i->{
+            if(i==3){
+                new AlertDialog.Builder(this).setMessage("恢复所有页面的默认排序？隐藏的应用会保持隐藏。")
+                    .setNegativeButton("取消",null).setPositiveButton("恢复",(dialog,button)->{
+                        layout.edit().remove("order").apply();
+                        page=0;
+                        reloadApps();
+                    }).show();
+                return;
+            }
             if(i==2){visibility(a,true);return;}
             moving=id(a);
             if(i==0){place(0);return;}
@@ -374,10 +383,12 @@ public class Home extends Activity {
             if(index==2){organize(anchor,a);return;}
             if(index==3 && !shortcuts.isEmpty()){
                 String[] labels=shortcuts.stream().map(s->s.getShortLabel().toString()).toArray(String[]::new);
-                new AlertDialog.Builder(this).setTitle(name).setItems(labels,(d,i)->{
+                java.util.function.IntConsumer runShortcut=i->{
                     try{getSystemService(LauncherApps.class).startShortcut(shortcuts.get(i),null,null);}
                     catch(RuntimeException ex){Toast.makeText(this,"快捷操作不可用",Toast.LENGTH_SHORT).show();}
-                }).show();
+                };
+                if(labels.length<=5)popup(anchor,labels,-1,runShortcut);
+                else new AlertDialog.Builder(this).setTitle(name).setItems(labels,(d,i)->runShortcut.accept(i)).show();
                 return;
             }
             if(index==1){chooseMode(anchor,pkg,name);return;}
@@ -404,7 +415,7 @@ public class Home extends Activity {
     void render(){
         dots.clear();
         page=Math.min(page,pages()-1);
-        count.setText(moving!=null?"取消移动":(page+1)+" / "+pages()+"  ⌕");
+        count.setText(moving!=null?"取消移动":(page+1)+" / "+pages()+"  搜索");
         count.setContentDescription(moving!=null?"取消移动":"搜索和管理应用");
         grid.removeAllViews();
         for(int i=0;i<4;i++){
