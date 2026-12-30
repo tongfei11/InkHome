@@ -34,6 +34,7 @@ public class Home extends Activity {
     public void onCreate(Bundle b){
         super.onCreate(b);
         prefs=getSharedPreferences("local",0);
+        if(!prefs.contains("city"))prefs.edit().putString("city","安徽省|合肥市|合肥|31.8206|117.2273").apply();
         getWindow().setStatusBarColor(0xffffffff);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         LinearLayout root=row(); root.setOrientation(LinearLayout.VERTICAL);
@@ -84,20 +85,27 @@ public class Home extends Activity {
                 ResolveInfo a=apps.get(k);
                 TextView v=label(a.loadLabel(getPackageManager()).toString(),14);
                 v.setSingleLine(true);
+                v.setIncludeFontPadding(false);
+                LinearLayout tile=row();
+                tile.setOrientation(LinearLayout.VERTICAL);
+                tile.setGravity(Gravity.CENTER);
+                ImageView image=new ImageView(this);
                 android.graphics.drawable.Drawable icon=a.loadIcon(getPackageManager()).mutate();
                 icon.setBounds(0,0,dp(46),dp(46));
                 android.graphics.ColorMatrix gray=new android.graphics.ColorMatrix();
                 gray.setSaturation(0);
                 icon.setColorFilter(new android.graphics.ColorMatrixColorFilter(gray));
-                v.setCompoundDrawables(null,icon,null,null);
-                v.setCompoundDrawablePadding(dp(5));
-                v.setPadding(dp(3),0,dp(3),0);
-                v.setOnClickListener(x->{
+                image.setImageDrawable(icon);
+                tile.addView(image,dp(46),dp(46));
+                tile.addView(v,-1,dp(25));
+                
+                v.setPadding(dp(1),dp(4),dp(1),0);
+                tile.setOnClickListener(x->{
                     try{startActivity(Intent.makeMainActivity(new ComponentName(a.activityInfo.packageName,a.activityInfo.name))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));}
                     catch(RuntimeException e){Toast.makeText(this,"应用暂不可用",0).show();}
                 });
-                cell(r,v);
+                cell(r,tile);
             }
         }
     }
