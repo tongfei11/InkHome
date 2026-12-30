@@ -54,28 +54,43 @@ public class Home extends Activity {
         cell(nav,prev); cell(nav,count); cell(nav,next); root.addView(nav,-1,dp(54));
         setContentView(root);
     }
-    int pages(){return Math.max(1,(apps.size()+17)/18);}
+    int pages(){return Math.max(1,(apps.size()+15)/16);}
     public void onBackPressed(){page=0;render();}
     protected void onNewIntent(Intent i){super.onNewIntent(i);page=0;}
+    final Runnable tick=new Runnable(){
+        public void run(){refresh();weather.postDelayed(this,60000);}
+    };
+    protected void onPause(){
+        weather.removeCallbacks(tick);
+        super.onPause();
+    }
     protected void onResume(){
         super.onResume();
         PackageManager pm=getPackageManager();
         apps=pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0);
         Collections.sort(apps,new ResolveInfo.DisplayNameComparator(pm));
-        render(); refresh();
+        render(); tick.run();
     }
     void render(){
         page=Math.min(page,pages()-1);
         count.setText((page+1)+" / "+pages());
         grid.removeAllViews();
-        for(int i=0;i<6;i++){
+        for(int i=0;i<4;i++){
             LinearLayout r=row();
             grid.addView(r,new LinearLayout.LayoutParams(-1,0,1));
-            for(int j=0;j<3;j++){
-                int k=page*18+i*3+j;
+            for(int j=0;j<4;j++){
+                int k=page*16+i*4+j;
                 if(k>=apps.size()){cell(r,new View(this));continue;}
                 ResolveInfo a=apps.get(k);
-                TextView v=label(a.loadLabel(getPackageManager()).toString(),17);
+                TextView v=label(a.loadLabel(getPackageManager()).toString(),14);
+                v.setSingleLine(true);
+                android.graphics.drawable.Drawable icon=a.loadIcon(getPackageManager()).mutate();
+                icon.setBounds(0,0,dp(46),dp(46));
+                android.graphics.ColorMatrix gray=new android.graphics.ColorMatrix();
+                gray.setSaturation(0);
+                icon.setColorFilter(new android.graphics.ColorMatrixColorFilter(gray));
+                v.setCompoundDrawables(null,icon,null,null);
+                v.setCompoundDrawablePadding(dp(5));
                 v.setPadding(dp(3),0,dp(3),0);
                 v.setOnClickListener(x->{
                     try{startActivity(Intent.makeMainActivity(new ComponentName(a.activityInfo.packageName,a.activityInfo.name))
