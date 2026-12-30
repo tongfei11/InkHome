@@ -33,6 +33,8 @@ public class Home extends Activity {
     }
     public void onCreate(Bundle b){
         super.onCreate(b);
+        layout=getSharedPreferences("layout",0);
+        if(b!=null)page=b.getInt("page",0);
         prefs=getSharedPreferences("local",0);
         if(!prefs.contains("city"))prefs.edit().putString("city","安徽省|合肥市|合肥|31.8206|117.2273").apply();
         getWindow().setStatusBarColor(0xffffffff);
@@ -40,6 +42,10 @@ public class Home extends Activity {
         LinearLayout root=row(); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xffffffff); root.setPadding(dp(12),dp(8),dp(12),0);
         TextClock clock=new TextClock(this);
+        clock.setOnClickListener(v->{
+            Intent alarm=getPackageManager().getLaunchIntentForPackage("com.android.deskclock");
+            if(alarm!=null)open(alarm);
+        });
         clock.setFormat12Hour("HH:mm"); clock.setFormat24Hour("HH:mm");
         clock.setTextSize(54); clock.setGravity(Gravity.CENTER); clock.setTextColor(0xff000000);
         root.addView(clock,-1,dp(78));
@@ -50,6 +56,9 @@ public class Home extends Activity {
         LinearLayout nav=row();
         TextView prev=label("‹ 上一页",16), next=label("下一页 ›",16);
         count=label("",16);
+        count.setOnClickListener(v->{
+            if(moving!=null){moving=null;render();}else searchApps(false);
+        });
         prev.setOnClickListener(v->{turnPage(-1);});
         next.setOnClickListener(v->{turnPage(1);});
         cell(nav,prev); cell(nav,count); cell(nav,next); root.addView(nav,-1,dp(54));
@@ -94,9 +103,122 @@ public class Home extends Activity {
         return true;
     }
 
+    SharedPreferences layout;
+    List<ResolveInfo> all;
+    String moving;
+    String id(ResolveInfo a){
+        return new ComponentName(a.activityInfo.packageName,a.activityInfo.name).flattenToString();
+    }
+    void launch(ResolveInfo a){
+        open(Intent.makeMainActivity(ComponentName.unflattenFromString(id(a)))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+    }
+    void arrange(){
+        all=new ArrayList<>(apps);
+        Set<String> hidden=layout.getStringSet("hidden",Collections.emptySet());
+        apps.removeIf(a->hidden.contains(id(a)));
+        List<String> order=Arrays.asList(layout.getString("order","").split(","));
+        apps.sort(Comparator.comparingInt(a->{
+            int pos=order.indexOf(id(a));
+            return pos<0?Integer.MAX_VALUE:pos;
+        }));
+        if(moving!=null && apps.stream().noneMatch(a->moving.equals(id(a))))moving=null;
+    }
+    void place(int target){
+        ArrayList<String> ids=new ArrayList<>();
+        for(ResolveInfo a:apps)ids.add(id(a));
+        if(!ids.remove(moving)){moving=null;render();return;}
+        target=Math.min(target,ids.size());
+        ids.add(target,moving);
+        layout.edit().putString("order",String.join(",",ids)).apply();
+        moving=null;
+        page=target/16;
+        reloadApps();
+    }
+    void visibility(ResolveInfo a,boolean hide){
+        HashSet<String> hidden=new HashSet<>(layout.getStringSet("hidden",Collections.emptySet()));
+        if(hide)hidden.add(id(a));else hidden.remove(id(a));
+        layout.edit().putStringSet("hidden",hidden).apply();
+        reloadApps();
+        if(hide)Toast.makeText(this,"已隐藏，点底部页码可恢复",Toast.LENGTH_LONG).show();
+        else{
+            for(int i=0;i<apps.size();i++)if(id(apps.get(i)).equals(id(a)))page=i/16;
+            render();
+        }
+    }
+    void searchApps(boolean hiddenOnly){
+        LinearLayout body=row();
+        body.setOrientation(LinearLayout.VERTICAL);
+        EditText query=new EditText(this);
+        query.setHint("搜索应用名或包名");
+        query.setSingleLine();
+        body.addView(query,-1,dp(50));
+        ListView list=new ListView(this);
+        body.addView(list,-1,dp(306));
+        ArrayList<ResolveInfo> matches=new ArrayList<>();
+        ArrayAdapter<String> labels=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1);
+        list.setAdapter(labels);
+        Runnable filter=()->{
+            String term=query.getText().toString().trim().toLowerCase(Locale.ROOT);
+            Set<String> hidden=layout.getStringSet("hidden",Collections.emptySet());
+            matches.clear();labels.clear();
+            for(ResolveInfo a:all){
+                if(hidden.contains(id(a))!=hiddenOnly)continue;
+                String name=a.loadLabel(getPackageManager()).toString();
+                if(!(name+" "+a.activityInfo.packageName).toLowerCase(Locale.ROOT).contains(term))continue;
+                matches.add(a);
+                labels.add(hiddenOnly?name+"    恢复":name);
+            }
+            if(matches.isEmpty())labels.add(hiddenOnly && term.isEmpty()?"没有隐藏的应用":"没有匹配的应用");
+        };
+        query.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){}
+            public void afterTextChanged(android.text.Editable e){filter.run();}
+        });
+        filter.run();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(hiddenOnly?"隐藏的应用":"全部应用")
+            .setView(body).setNegativeButton("关闭",null)
+            .setNeutralButton(hiddenOnly?"全部应用":"隐藏的应用",(d,w)->searchApps(!hiddenOnly)).show();
+        list.setOnItemClickListener((p,v,i,l)->{
+            if(i>=matches.size())return;
+            ResolveInfo app=matches.get(i);
+            dialog.dismiss();
+            if(hiddenOnly)visibility(app,false);else launch(app);
+        });
+    }
+    List<ShortcutInfo> shortcuts(ResolveInfo a){
+        LauncherApps service=getSystemService(LauncherApps.class);
+        try{
+            if(service.hasShortcutHostPermission()){
+                LauncherApps.ShortcutQuery q=new LauncherApps.ShortcutQuery()
+                    .setPackage(a.activityInfo.packageName)
+                    .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC|LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST);
+                List<ShortcutInfo> found=service.getShortcuts(q,android.os.Process.myUserHandle());
+                ArrayList<ShortcutInfo> enabled=new ArrayList<>();
+                if(found!=null)for(ShortcutInfo s:found)
+                    if(s.isEnabled() && s.getShortLabel()!=null &&
+                       (s.getActivity()==null || id(a).equals(s.getActivity().flattenToString())))enabled.add(s);
+                enabled.sort(Comparator.comparingInt(ShortcutInfo::getRank));
+                return enabled;
+            }
+        }catch(RuntimeException ignored){}
+        return Collections.emptyList();
+    }
+    void organize(View anchor,ResolveInfo a){
+        popup(anchor,new String[]{"移到首位","移动位置","隐藏应用"},-1,i->{
+            if(i==2){visibility(a,true);return;}
+            moving=id(a);
+            if(i==0){place(0);return;}
+            render();
+            Toast.makeText(this,"点目标位置，可翻页。点底部取消",Toast.LENGTH_LONG).show();
+        });
+    }
+
+    protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("page",page);}
     int pages(){return Math.max(1,(apps.size()+15)/16);}
-    public void onBackPressed(){page=0;render();}
-    protected void onNewIntent(Intent i){super.onNewIntent(i);page=0;}
+    public void onBackPressed(){if(moving==null)page=0;moving=null;render();}
+    protected void onNewIntent(Intent i){super.onNewIntent(i);moving=null;page=0;if(apps!=null)render();}
     final Runnable tick=new Runnable(){
         public void run(){refresh();weather.postDelayed(this,60000);}
     };
@@ -134,6 +256,7 @@ public class Home extends Activity {
         PackageManager pm=getPackageManager();
         apps=pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0);
         Collections.sort(apps,new ResolveInfo.DisplayNameComparator(pm));
+        arrange();
         render();
     }
     android.graphics.drawable.Drawable iconFor(ResolveInfo app){
@@ -243,10 +366,23 @@ public class Home extends Activity {
         boolean system=(a.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM)!=0;
         android.net.Uri uri=android.net.Uri.parse("package:"+pkg);
         Intent info=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,uri);
-        popup(anchor,new String[]{"应用信息","刷新模式  ›",system?"停用应用":"卸载应用"},-1,index->{
+        List<ShortcutInfo> shortcuts=shortcuts(a);
+        ArrayList<String> items=new ArrayList<>(Arrays.asList("应用信息","刷新模式  ›","整理图标  ›"));
+        if(!shortcuts.isEmpty())items.add("快捷操作  ›");
+        items.add(system?"停用应用":"卸载应用");
+        popup(anchor,items.toArray(new String[0]),-1,index->{
+            if(index==2){organize(anchor,a);return;}
+            if(index==3 && !shortcuts.isEmpty()){
+                String[] labels=shortcuts.stream().map(s->s.getShortLabel().toString()).toArray(String[]::new);
+                new AlertDialog.Builder(this).setTitle(name).setItems(labels,(d,i)->{
+                    try{getSystemService(LauncherApps.class).startShortcut(shortcuts.get(i),null,null);}
+                    catch(RuntimeException ex){Toast.makeText(this,"快捷操作不可用",Toast.LENGTH_SHORT).show();}
+                }).show();
+                return;
+            }
             if(index==1){chooseMode(anchor,pkg,name);return;}
-            if(index==2 && !system){open(new Intent(Intent.ACTION_DELETE,uri));return;}
-            if(index==2)Toast.makeText(this,"请在应用信息中选择停用，部分系统应用不支持",Toast.LENGTH_SHORT).show();
+            if(index>=3 && !system){open(new Intent(Intent.ACTION_DELETE,uri));return;}
+            if(index>=3)Toast.makeText(this,"请在应用信息中选择停用，部分系统应用不支持",Toast.LENGTH_SHORT).show();
             open(info);
         });
     }
@@ -268,14 +404,19 @@ public class Home extends Activity {
     void render(){
         dots.clear();
         page=Math.min(page,pages()-1);
-        count.setText((page+1)+" / "+pages());
+        count.setText(moving!=null?"取消移动":(page+1)+" / "+pages()+"  ⌕");
+        count.setContentDescription(moving!=null?"取消移动":"搜索和管理应用");
         grid.removeAllViews();
         for(int i=0;i<4;i++){
             LinearLayout r=row();
             grid.addView(r,new LinearLayout.LayoutParams(-1,0,1));
             for(int j=0;j<4;j++){
                 int k=page*16+i*4+j;
-                if(k>=apps.size()){cell(r,new View(this));continue;}
+                if(k>=apps.size()){
+                    View empty=new View(this);
+                    if(moving!=null)empty.setOnClickListener(x->place(k));
+                    cell(r,empty);continue;
+                }
                 ResolveInfo a=apps.get(k);
                 TextView v=label(a.loadLabel(getPackageManager()).toString(),14);
                 v.setSingleLine(true);
@@ -289,12 +430,18 @@ public class Home extends Activity {
                 tile.addView(v,-1,dp(25));
                 
                 v.setPadding(dp(1),dp(4),dp(1),0);
-                tile.setOnLongClickListener(x->{actions(x,a);return true;});
-                tile.setOnClickListener(x->{
-                    try{startActivity(Intent.makeMainActivity(new ComponentName(a.activityInfo.packageName,a.activityInfo.name))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));}
-                    catch(RuntimeException e){Toast.makeText(this,"应用暂不可用",0).show();}
-                });
+                if(moving!=null){
+                    if(moving.equals(id(a))){
+                        android.graphics.drawable.GradientDrawable outline=new android.graphics.drawable.GradientDrawable();
+                        outline.setStroke(dp(2),0xff000000);
+                        outline.setCornerRadius(dp(8));
+                        tile.setBackground(outline);
+                    }
+                    tile.setOnClickListener(x->place(k));
+                }else{
+                    tile.setOnLongClickListener(x->{actions(x,a);return true;});
+                    tile.setOnClickListener(x->launch(a));
+                }
                 cell(r,tile);
             }
         }
