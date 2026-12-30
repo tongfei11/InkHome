@@ -380,12 +380,14 @@ public class Home extends Activity {
         List<ShortcutInfo> shortcuts=shortcuts(a);
         ArrayList<String> items=new ArrayList<>(Arrays.asList(
             pins.contains(id(a))?"取消固定":"添加到主屏","应用信息","刷新模式  ›","隐藏应用"));
+        if(pkg.equals("com.android.settings"))items.remove("隐藏应用");
+        int shortcutIndex=items.size();
         if(!shortcuts.isEmpty())items.add("快捷操作  ›");
         if(!system)items.add("卸载应用");
         popup(anchor,items.toArray(new String[0]),-1,index->{
             if(index==0){togglePin(a);return;}
-            if(index==3){visibility(a,true);return;}
-            if(index==4 && !shortcuts.isEmpty()){
+            if(index==3 && index<shortcutIndex){visibility(a,true);return;}
+            if(index==shortcutIndex && !shortcuts.isEmpty()){
                 String[] labels=shortcuts.stream().map(s->s.getShortLabel().toString()).toArray(String[]::new);
                 java.util.function.IntConsumer runShortcut=i->{
                     try{getSystemService(LauncherApps.class).startShortcut(shortcuts.get(i),null,null);}
