@@ -101,11 +101,13 @@ public class Home extends Activity {
         public void run(){refresh();weather.postDelayed(this,60000);}
     };
     protected void onPause(){
+        Badges.changed=null;
         weather.removeCallbacks(tick);
         super.onPause();
     }
     protected void onResume(){
         super.onResume();
+        Badges.changed=this::updateDots;
         PackageManager pm=getPackageManager();
         apps=pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0);
         Collections.sort(apps,new ResolveInfo.DisplayNameComparator(pm));
@@ -152,7 +154,62 @@ public class Home extends Activity {
         }
     }
 
+    final Map<View,String> dots=new HashMap<>();
+    void updateDots(){
+        for(Map.Entry<View,String> e:dots.entrySet())
+            e.getKey().setVisibility(Badges.packages.contains(e.getValue())?View.VISIBLE:View.INVISIBLE);
+    }
+    View badgeIcon(ImageView image,String pkg){
+        FrameLayout box=new FrameLayout(this);
+        box.addView(image,new FrameLayout.LayoutParams(dp(46),dp(46),Gravity.CENTER));
+        View dot=new View(this);
+        android.graphics.drawable.GradientDrawable circle=new android.graphics.drawable.GradientDrawable();
+        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        circle.setColor(0xff000000);
+        circle.setStroke(dp(2),0xffffffff);
+        dot.setBackground(circle);
+        dot.setContentDescription("有通知");
+        box.addView(dot,new FrameLayout.LayoutParams(dp(13),dp(13),Gravity.TOP|Gravity.RIGHT));
+        dots.put(dot,pkg);
+        return box;
+    }
+    void open(Intent i){
+        try{startActivity(i);}
+        catch(RuntimeException ex){Toast.makeText(this,"系统未提供此入口",Toast.LENGTH_SHORT).show();}
+    }
+    void actions(ResolveInfo a){
+        String pkg=a.activityInfo.packageName;
+        String name=a.loadLabel(getPackageManager()).toString();
+        boolean system=(a.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM)!=0;
+        android.net.Uri uri=android.net.Uri.parse("package:"+pkg);
+        Intent info=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,uri);
+        String[] options={"应用信息","刷新模式",system?"停用（系统设置）":"卸载"};
+        new AlertDialog.Builder(this).setTitle(name).setItems(options,(dialog,index)->{
+            if(index==1){chooseMode(pkg,name);return;}
+            if(index==2 && !system){open(new Intent(Intent.ACTION_DELETE,uri));return;}
+            if(index==2)Toast.makeText(this,"请在应用信息中选择停用，部分系统应用不支持",Toast.LENGTH_SHORT).show();
+            open(info);
+        }).setNegativeButton("取消",null).show();
+    }
+    void systemModes(){
+        open(new Intent().setClassName("com.hmct.einksettings","com.hmct.einksettings.smoothmode.DisplayModeMainActivity"));
+    }
+    void chooseMode(String pkg,String name){
+        try{
+            Modes modes=new Modes();
+            int current=modes.read(pkg);
+            new AlertDialog.Builder(this).setTitle(name+" · 刷新模式")
+                .setSingleChoiceItems(Modes.names,current,(dialog,which)->{
+                    dialog.dismiss();
+                    if(which==current)return;
+                    try{if(modes.apply(pkg,which))return;}catch(Exception ignored){}
+                    Toast.makeText(this,"无法直接设置，请在系统列表中选择"+name,Toast.LENGTH_SHORT).show();
+                    systemModes();
+                }).setNegativeButton("取消",null).show();
+        }catch(Exception e){systemModes();}
+    }
     void render(){
+        dots.clear();
         page=Math.min(page,pages()-1);
         count.setText((page+1)+" / "+pages());
         grid.removeAllViews();
@@ -171,10 +228,11 @@ public class Home extends Activity {
                 tile.setGravity(Gravity.CENTER);
                 ImageView image=new ImageView(this);
                 image.setImageDrawable(iconFor(a));
-                tile.addView(image,dp(46),dp(46));
+                tile.addView(badgeIcon(image,a.activityInfo.packageName),dp(60),dp(46));
                 tile.addView(v,-1,dp(25));
                 
                 v.setPadding(dp(1),dp(4),dp(1),0);
+                tile.setOnLongClickListener(x->{actions(a);return true;});
                 tile.setOnClickListener(x->{
                     try{startActivity(Intent.makeMainActivity(new ComponentName(a.activityInfo.packageName,a.activityInfo.name))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));}
@@ -183,6 +241,7 @@ public class Home extends Activity {
                 cell(r,tile);
             }
         }
+        updateDots();
     }
     void choose(){
         ArrayList<String> names=new ArrayList<>();
