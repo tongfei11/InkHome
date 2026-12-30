@@ -196,7 +196,13 @@ public class Home extends Activity {
         window.setAnimationStyle(0);
         for(int k=0;k<items.length;k++){
             final int index=k;
-            TextView item=label(items[k]+(k==selected?"  ✓":""),16);
+            FrameLayout item=new FrameLayout(this);
+            item.addView(label(items[k],16),-1,-1);
+            if(k==selected){
+                TextView check=label("✓",16);
+                check.setContentDescription("已选中");
+                item.addView(check,new FrameLayout.LayoutParams(dp(32),-1,Gravity.END));
+            }
             item.setOnClickListener(v->{window.dismiss();click.accept(index);});
             list.addView(item,-1,dp(44));
         }
