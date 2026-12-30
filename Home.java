@@ -97,7 +97,7 @@ public class Home extends Activity {
                 super.dispatchTouchEvent(cancel);
                 cancel.recycle();
                 swiped=true;
-                turnPage(dx>0?1:-1);
+                turnPage(dx<0?1:-1);
                 return true;
             }
         }
