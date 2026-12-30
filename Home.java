@@ -444,6 +444,9 @@ public class Home extends Activity {
         }
         int cols=home?(size==4?2:Math.min(3,Math.max(1,size))):4;
         int rows=home?(size+cols-1)/cols:PER_PAGE/cols;
+        // Anchor favorites to the same bottom row for every pin count.
+        if(home && rows>0 && rows<3)
+            grid.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,3-rows));
         for(int i=0;i<rows;i++){
             LinearLayout r=row();
             r.setGravity(Gravity.CENTER);
